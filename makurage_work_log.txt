@@ -1,0 +1,101 @@
+
+2026-12-27 21:01 style.css: viewportをflex columnにし、doc-tabを28px固定、canvasをflex:1にしてヘッダーの下に配置
+2026-12-27 21:35 ../lib/geometry.js: WGPUにgetGPUTexture()を追加。呼ぶと以降render()が中間GPUTextureへ描画してcanvasへコピーし、そのテクスチャを返す
+2026-12-27 21:42 ../lib/geometry.js: WGPUにsetGPUTexture(texture)を追加し、binding(1)=入力テクスチャ、binding(2)=サンプラーとしてbindGroupへ渡すようにした。initializegeek第4引数で共有deviceも渡せる
+2026-12-27 21:43 ../lib/geometry.js: setGPUTextureと共有deviceの変更を戻した。getGPUTextureは残した
+2026-12-27 22:14 index.html/style.css/ui.js: 下部にy方向リサイズ可能なコードスペース、shader.wgsl/pen.js選択、コンパイルボタンを追加。コンパイル時はkomaichika:compileイベントを発火
+2026-12-27 22:16 style.css: コードスペースをcanvas下だけに配置し、右ドックへ侵入しないよう変更。レイヤーリストとtextareaのスクロールバーを細いダーク表示にした
+2026-12-27 22:17 style.css: コードスペースを左ツールバーの下まで広げ、右ドックには侵入しない配置にした
+2026-12-27 22:18 index.html/style.css/ui.js: コードスペースの最大化/戻すボタンを追加
+2026-12-27 22:22 index.html/style.css/ui.js: 右ドックのfxで色相環をWGSLスクリプト選択へ切り替え、選択したスクリプトを現在のレイヤーへ適用してkomaichika:apply-scriptイベントを発火するよう追加
+2026-12-27 22:23 style.css: スクリプト一覧のスクロールバーも細いダーク表示にした
+2026-12-27 22:37 style.css/ui.js: コード最大化時は左にコード、右38vwにcanvasを表示し、左右バーは隠す配置にした
+2026-12-27 22:39 style.css: コード最大化時は右上canvas、右下に元の右サイドバーを配置するよう変更
+2026-12-27 22:40 style.css: コード最大化時の右下はレイヤーパネルだけ表示するよう変更
+2026-12-27 22:40 style.css: コード最大化時の右側幅を38vwから30vwに狭め、コードスペースを広げた
+2026-12-27 23:01 ../lib/geometry.js: 本人の承認を受けてWGPUにsetGPUTexture(texture)を追加。binding(1)=入力テクスチャ、binding(2)=サンプラー
+2026-12-27 23:05 ../lib/geometry.js: 本人の承認を受けてsetGPUTexture(index,texture)で複数テクスチャを設定できるよう変更し、renderのbindGroupへ複数入れるようにした
+2026-12-28 00:41 index.html, style.css, ui.js, main.js: レイヤーUIを動的化。+ボタンから通常/シェーダー/グループを追加でき、新規レイヤーは最上位へ追加。ファイル読み込みは未実装で無効表示。ドラッグで順序変更でき、layers配列も同期。表示/非表示の目ボタンも追加。
+2026-12-28 00:46 ui.js: 通常レイヤーの小さい表示をpen mapから通常合成へ変更。pen.jsはレイヤー付属ではなくペンの関数であるため。
+2026-12-28 00:47 ui.js: 通常レイヤーの小さい表示を表示なしへ変更。
+2026-12-28 00:51 ui.js, style.css, main.js: レイヤーをドラッグしてグループ中央へ落とすとグループ内へ入るようにした。上下端では順序変更。グループ内レイヤーは字下げ表示し、ダブルクリックで開閉。
+2026-12-28 00:56 index.html, ui.js, style.css: 新規スクリプト追加ボタンを実装し、scripts配列からコードファイル一覧とfxスクリプト一覧を動的生成。レイヤーのsourceはスクリプト名として扱い、コンパイルボタンで現在のコードを保存してcompileAll()を実行。
+2026-12-28 01:00 ui.js, style.css: scriptsの初期スクリプト生成を削除し、空の状態から開始。コードファイル一覧にも細いダークスクロールバーを設定。
+2026-12-28 01:02 ui.js, style.css: スクリプト一覧に改名・削除ボタンを追加。改名時はレイヤーのsource参照も更新し、削除時は参照をnullにする。
+2026-12-28 01:03 ui.js, style.css: スクリプトの改名・削除ボタンは選択中の行だけ表示。
+2026-12-28 01:04 style.css: スクリプト行の幅をそろえ、非選択時も名前ボタンの長さが変わらないようにした。
+2026-12-28 01:05 style.css: スクリプト行を固定グリッド幅にして名前ボタンの長さを統一。
+2026-12-28 01:05 index.html, style.css: スクリプト行の幅指定を強め、CSSキャッシュ回避のためstyle.cssのクエリを更新。
+2026-12-28 01:07 style.css, index.html: スクリプト名ボタンを常に全幅にし、改名・削除ボタンは選択行の右端へ重ねて表示する方式へ変更。
+2026-12-28 01:11 index.html, ui.js, style.css: コード追加でシェーダー/ペンを選べるメニューを追加。スクリプト名から拡張子を外しアイコンで区別。レイヤー削除ボタンで現在のレイヤーを削除。fxではWGSLスクリプト名をsourceへ設定。
+2026-12-28 01:17 index.html, ui.js: レイヤーパネル下部に現在のレイヤー名を変更するボタンを追加。
+2026-12-28 01:22 index.html: 色相環パネル右上の×ボタンを削除。
+2026-12-28 01:25 index.html, ui.js, style.css: Canvas2D色相環を実装。rを明度、θを色相とし、下に色相・彩度・明度バーとプレビューを配置。選択色はpen.colorへRGB配列で格納。
+2026-12-28 01:26 ui.js: 色相Hの内部値を0〜360度に変更。
+2026-12-28 01:26 ui.js: 色相環の初期彩度・明度を1にして、最初から色が見えるようにした。
+2026-12-28 01:58 main.js, ui.js: レイヤーに親リスト内でのindexを持たせ、追加・削除・並べ替え・グループ移動時に更新。
+2026-12-28 02:00 main.js, ui.js: レイヤーのindexをルートからたどれる配列パスに変更。
+2026-12-28 02:04 main.js: 通常レイヤーのmapからrgba8unorm GPUTextureを作るlayerMapToGPUTextureを追加。layer.textureへ保持し再呼び出しで更新。
+2026-12-28 02:08 main.js: DRAW_WGSLのsource1用テクスチャをrender前にsetGPUTextureするよう順序を修正。シェーダーレイヤーではvoidTextureを渡す。
+2026-12-28 02:09 main.js: 本人の設計部分への変更を戻した。
+2026-12-28 09:15 ../lib/geometry.js: setRenderTarget(texture)を追加し、render()が指定された描画先へ描くよう変更。未指定またはnullでは従来通りcanvasへ描画。
+2026-12-28 09:40 index.html, ui.js, style.css: 現在のレイヤーのalphaをスライダーで変更できるUIを追加。layers[].alphaは0〜1。
+2026-12-28 09:46 pen.js: pointermoveの前回位置との線分補間とgetCoalescedEvents()を追加し、速い描画で点が飛ばないようにした。
+2026-12-28 09:47 pen.js: pen.sizeを画面上の直径として画像座標の半径へ換算し、円形スタンプで描くよう実装。
+2026-12-28 09:47 pen.js: pen.sizeをそのまま画像座標上の半径として使うよう修正。
+2026-12-28 09:55 ui.js: codeEditorのinputイベントで現在のscripts[].codeへ即時反映するよう追加。
+2026-12-28 09:56 index.html, ui.js, style.css: コードエディタのフォントサイズ変更ボタン（A- / A+）とCtrl+ホイール、localStorage保存を追加。あわせてinputリスナーの重複挿入を修正。
+2026-12-28 09:57 index.html, style.css: フォントサイズ変更UIをコードスペース右下へ移動。
+2026-12-28 10:09 ui.js, style.css: 左ツールバーをコンパイル済みペンスクリプト名の一覧にし、クリックでpen.functionへ設定するよう変更。
+2026-12-28 10:09 main.js, ui.js: scripts[].compiledを追加し、編集・新規作成・load時はfalse、compileAll成功時にtrueへするよう変更。
+2026-12-28 10:10 style.css: 左ペン一覧の横幅を120pxへ広げ、名前を横書き表示に変更。
+2026-12-28 10:23 index.html, pen.js, ui.js: undo/redoを実装。ストローク開始時にlayers全体をスナップショットし、Ctrl+Z / Ctrl+Shift+Z / Ctrl+Yとボタンで操作可能。履歴上限100。
+2026-12-28 10:29 ui.js: 新規JSスクリプトは空白、WGSLは指定のfragmainテンプレートで作成するよう変更。
+2026-12-28 10:39 main.js: compileAll完了後にペン一覧とコード一覧を再描画し、await初期化後もUIが古くならないよう修正。
+2026-12-28 10:41 ui.js: 新規シェーダーレイヤーのsourceをundefinedで作成するよう変更。
+2026-12-28 10:46 ../lib/geometry.js, main.js: generatePipelineにlayout引数を追加し、nullならauto。main.jsでuniform/sampler/texture×2の明示bind group layoutを作成して各pipelineへ渡すよう変更。
+2026-12-28 10:47 main.js: uniform bindingのvisibilityをVERTEX|FRAGMENTへ修正。
+2026-12-28 10:49 ui.js: Ctrl+S / Cmd+Sでコンパイルボタンを押すショートカットを追加。
+2026-12-28 22:50 ../lib/geometry.js, main.js, ui.js, style.css: レイヤー一覧のプレビューを各レイヤー合成直後のテクスチャ描画に変更。render()は描画先サイズに合うdepth textureを使うよう修正。
+2026-12-28 22:53 index.html, ui.js: 現在のレイヤー以外を非表示／全表示に戻すソロ表示ボタンをレイヤーパネル下部に追加。
+2026-12-28 22:54 index.html, ui.js: レイヤー複製ボタンを実装し、現在のレイヤーの真上にコピーを挿入。undo履歴にも入る。
+2026-12-28 22:57 ui.js: コードエディタのEnterで自動インデント（{の次は+4スペース、}の前では-4）を追加。
+2026-12-28 22:59 ui.js: Tabで4スペース挿入、Shift+Tabでインデント下げ、}入力時に行頭インデントを4つ下げる機能を追加。
+2026-12-28 23:00 ui.js: Enter時の}判定を同じ行にある場合だけにし、余分な改行が入る問題を修正。
+2026-12-28 23:01 index.html, ui.js, style.css: コードエディタにシンタックスハイライト（キーワード・型・数値・コメント・属性・関数名）を追加。
+2026-12-28 23:06 ui.js, main.js: 保存・読込で通常オブジェクト化したpos/colorをundo複製とload時にTypedArrayへ戻し、Ctrl+Zで色が消えて描けなくなる問題を修正。
+2026-12-28 23:19 index.html, ui.js, main.js, pen.js, style.css: シェーダーレイヤーごとにconst0/const1/const2(vec2 uniform)を持たせ、αスライダーの代わりに選択・数値入力・キャンバスクリック/ドラッグで位置指定できるよう追加。
+2026-12-28 23:24 index.html, ui.js, main.js, pen.js: const0/1/2を通常・グループ含む全レイヤーに持たせ、αスライダーをレイヤーパネル最下部へ移動。
+2026-12-28 23:28 index.html, ui.js, style.css: レイヤーヘッダーの×を削除してαスライダーをそこへ移動。下部にuniform設定の表示切替ボタンを追加。
+2026-12-28 23:36 index.html: メニュー・ツールチップ・ステータスなどUI文言を日本語化。
+2026-12-28 23:49 main.js, ui.js, index.html, style.css, wgsl.js: komaichika_makurage_editで確認できたコンピュートシェーダーペンを本家こまいちかへ移植。pen.js削除。旧JSペンはpenmain形式へ自動移行。
+2026-12-28 23:54 main.js, ui.js, index.html: コンピュートシェーダー全体を書けるギークペンを追加。
+2026-12-28 23:55 main.js, ui.js, index.html: ギークペンを取り消し、コンピュートシェーダーペンの状態へ戻した。
+2026-12-28 23:56 main.js, ui.js, index.html: createGeekPenCode()で生成するギークペンを実装。
+2026-12-29 00:00 ../lib/geometry.js, main.js, ui.js: レイヤー・中間テクスチャをrgba16float化し、CPU側ピクセルをUint16Array(half float)で保持。generatePipelineにformat引数を追加。
+2026-12-29 00:03 main.js: 保存先をIndexedDBへ移行し、レイヤーのUint16Arrayをバイナリのまま保存。旧localStorageデータはフォールバックで読込。2秒ごとの自動保存を追加。
+2026-12-29 00:05 main.js, ui.js: 定期保存をやめ、history更新・undo/redo・ストローク終了時に保存するよう変更。
+2026-12-29 00:07 ui.js: 左サイドバーのペン一覧に未コンパイルのペン/ギークペンも表示するよう修正。
+2026-12-29 00:11 main.js: ギークペンのパイプラインを通常ペンと同じpenPipelinesへ登録するよう修正。
+2026-12-29 00:12 main.js: createGeekPenCodeでpenColorとconst0-2をuniform参照へ置換し、ギークペンで色が透明になる問題を修正。
+2026-12-29 00:13 main.js, ui.js: ペンとギークペンをtype=penへ統一し、コード内容でcreatePenCode/createGeekPenCodeを切り替えるよう変更。
+2026-12-29 00:17 main.js: {7,3}双曲タイリングの鏡映で複製する双曲対称ペンを追加。// @full指定で全画面dispatchに対応。
+2026-12-29 00:19 main.js: 双曲対称ペンのデフォルト追加を取り消し（コード提示のみ）。
+2026-12-29 00:23 main.js, ui.js: スポイトツールを追加し、クリック位置のピクセルをGPUから読み戻してペン色へ反映。
+2026-12-29 00:29 main.js: シェーダー/ペン/ギークペンのuniformにu.mouse(vec2)とu.time(f32)を追加。
+2026-12-29 00:37 index.html, main.js, ui.js, style.css: projectオブジェクトとファイル/レイヤーメニューを実装。画像読み込み、PNG保存、プロジェクト名変更、ドキュメントタブへの名前表示に対応。projectはlocalStorageへ保存。
+2026-12-29 00:39 index.html, ui.js, main.js: 編集/表示/スクリプト/ヘルプメニュー、新規プロジェクト、レイヤー反転、ズームリセット、ショートカット一覧を追加。
+2026-12-29 00:41 index.html, style.css: メニュードロップダウンの表示とキャッシュ更新を修正。
+2026-12-29 00:42 main.js: projectオブジェクトとsaveProjectInfo()の定義漏れを修正。
+2026-12-29 00:43 ui.js: ファイル/レイヤーメニューの二重トグルを修正。
+2026-12-29 00:45 main.js, ui.js: undo履歴は変更レイヤーのみ複製、ストローク保存は変更範囲のみ読み戻し、uniform/bind group再利用、ペン共通コード統一、ハイライトのキャッシュを追加。
+2026-12-29 00:46 main.js: penPreludeの自己参照を修正。
+2026-12-29 00:47 main.js: exportPNG/loadImageFileの定義漏れを修正。
+2026-12-29 00:49 main.js, storage.js, pen.js, file.js, index.html: 保存/読込、ペン、ファイル操作を独立ファイルへ分割。
+2026-12-29 00:51 main.js, pen.js: 右クリックスポイト、Q+2クリック中間色、O/Pペンサイズ変更を追加。
+2026-12-29 00:55 wgsl.js, main.js, ui.js: ホイール位置中心のズームとoffset表示、ペン/const座標の逆変換を実装。
+2026-12-29 00:57 main.js: 中央クリックドラッグでキャンバス移動を追加。
+2026-12-29 00:58 main.js: 表示前にviewOffsetをuniformへ戻すよう修正。
+2026-12-29 01:06 index.html: 最初期の静的ツールボタンを削除。
+2026-12-29 01:07 ui.js, main.js: ペンリストのスポイトボタンを削除（右クリックは維持）。
+2026-12-29 01:08 file.js: 新規プロジェクト作成時にスクリプトを保持するよう変更。

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+        <title>こまいちか</title>
+        <link rel="stylesheet" href="style.css?v=202612290108">
+    </head>
+    <div class="app" id="app">
+    <!--最上位バー-->
+  <nav class="menu">
+    <b>こまいちか</b>
+    <span class="menu-wrap"><button id="fileMenuButton">ファイル</button><span class="menu-dropdown" id="fileMenu" hidden>
+      <button id="newProjectButton">新規プロジェクト</button><button id="loadImageButton">読み込み</button>
+      <button id="savePngButton">PNGとして保存</button>
+      <button id="renameProjectButton">プロジェクト名を変更</button>
+    </span></span>
+    <span class="menu-wrap"><button id="editMenuButton">編集</button><span class="menu-dropdown" id="editMenu" hidden>
+      <button id="menuUndoButton">元に戻す</button><button id="menuRedoButton">やり直す</button>
+      <button id="flipHorizontalButton">レイヤーを左右反転</button><button id="flipVerticalButton">レイヤーを上下反転</button>
+    </span></span>
+    <span class="menu-wrap"><button id="viewMenuButton">表示</button><span class="menu-dropdown" id="viewMenu" hidden>
+      <button id="resetZoomButton">ズームをリセット</button><button id="toggleCodeButton">コードスペース表示切替</button>
+    </span></span>
+    <span class="menu-wrap"><button id="layerMenuButton">レイヤー</button><span class="menu-dropdown" id="layerMenu" hidden>
+      <button data-menu-add-layer="draw">通常レイヤーの追加</button>
+      <button data-menu-add-layer="shader">シェーダーレイヤーの追加</button>
+      <button data-menu-add-layer="group">レイヤーグループの追加</button>
+    </span></span><button>選択</button>
+    <span class="menu-wrap"><button id="scriptMenuButton">スクリプト</button><span class="menu-dropdown" id="scriptMenu" hidden>
+      <button id="menuCompileButton">コンパイル</button>
+      <button data-menu-add-script="wgsl">シェーダーを追加</button>
+      <button data-menu-add-script="pen">ペンを追加</button>
+      <button data-menu-add-script="geek">ギークペンを追加</button>
+    </span></span>
+    <input id="loadImageInput" type="file" accept="image/*" hidden>
+    <button>設定</button><button>ウィンドウ</button>
+    <span class="menu-wrap"><button id="helpMenuButton">ヘルプ</button><span class="menu-dropdown" id="helpMenu" hidden>
+      <button id="shortcutButton">キーボードショートカット</button>
+    </span></span>
+  </nav>
+  <!--二段目-->
+  <section class="options">
+    <label id="canvasscale"></label>
+    <label>アルファ値 <input type="number" id="pen-alpha" value="100" max="100" min="0">%</label>
+    <label>大きさ <input type="number" id="pen-size" value="0" style="width:64px" onchange="pen.size=parseInt(this.value)"> px</label>
+    <button id="undoButton" title="元に戻す (Ctrl+Z)">↶</button>
+    <button id="redoButton" title="やり直す (Ctrl+Shift+Z)">↷</button>
+    <span class="optional">野獣先輩イキスギ</span>
+  </section>
+
+  <aside class="tools" id="tools"></aside>
+
+  <main class="viewport" id="viewport">
+    <div class="doc-tab" id="docTab">無題</div>
+    <canvas class="canvas"></canvas>
+  </main>
+
+  <aside class="dock">
+    <section class="panel color-panel">
+      <header><span id="dockPanelTitle">色相環</span></header>
+      <div class="body" id="colorBody">
+        <div class="color-wheel-wrap">
+          <canvas id="colorWheel" width="256" height="256"></canvas>
+          <div id="colorWheelMarker"></div>
+        </div>
+        <div class="color-preview-row">
+          <div id="colorPreview"></div>
+          <div id="colorValue"></div>
+        </div>
+        <label class="color-bar-row"><span>H</span><input id="hueBar" class="color-bar" type="range" min="0" max="1000" value="0"></label>
+        <label class="color-bar-row"><span>S</span><input id="saturationBar" class="color-bar" type="range" min="0" max="1000" value="0"></label>
+        <label class="color-bar-row"><span>V</span><input id="valueBar" class="color-bar" type="range" min="0" max="1000" value="0"></label>
+      </div>
+      <div class="body script-panel" id="scriptPanel" hidden>
+        <div class="script-target" id="scriptTarget">現在のレイヤー</div>
+        <div class="script-list" id="scriptList"></div>
+        <small id="scriptStatus">スクリプトを選ぶと現在のレイヤーに適用</small>
+      </div>
+    </section>
+
+    <section class="panel layers">
+      <header>レイヤー <label class="layer-alpha-row" id="layerAlphaRow"><span> </span><input id="layerAlpha" type="range" min="0" max="100" value="100"><span id="layerAlphaValue">100%</span></label></header>
+      <div class="layer-list" id="layers"></div>
+      <div class="layer-const-row" id="layerConstRow" hidden>
+        <button data-const-index="0" class="const-select active">const0</button>
+        <button data-const-index="1" class="const-select">const1</button>
+        <button data-const-index="2" class="const-select">const2</button>
+        <input id="constX" type="number" step="0.01" value="0">
+        <input id="constY" type="number" step="0.01" value="0">
+      </div>
+      <div class="panel-actions">
+        <span class="add-layer-wrap">
+          <button id="addLayerButton" title="レイヤーを追加">＋</button>
+          <span class="add-layer-menu" id="addLayerMenu" hidden>
+            <button data-add-layer="draw">通常レイヤー</button>
+            <button data-add-layer="shader">シェーダーレイヤー</button>
+            <button data-add-layer="group">レイヤーグループ</button>
+            <button data-add-layer="file" disabled title="未実装">ファイル読み込み</button>
+          </span>
+        </span>
+        <button id="shaderScriptButton" title="現在のレイヤーにWGSLスクリプトを適用">ƒx</button>
+        <button id="duplicateLayerButton" title="現在のレイヤーを複製">⧉</button>
+        <button id="renameLayerButton" title="現在のレイヤー名を変更">✎</button>
+        <button id="soloLayerButton" title="現在のレイヤー以外を非表示／全表示">◎</button>
+        <button id="uniformToggleButton" title="uniform設定を表示/非表示">u</button>
+        <button id="deleteLayerButton" title="現在のレイヤーを削除">🗑</button>
+      </div>
+      </section>
+  </aside>
+
+  <section class="code-panel" id="codePanel">
+    <div class="code-resize" id="codeResize" title="ドラッグで高さを変更"></div>
+    <aside class="code-files">
+      <header>コード <span class="add-script-wrap"><button id="addScriptButton" title="新規スクリプト">＋</button><span class="add-script-menu" id="addScriptMenu" hidden><button data-add-script="wgsl">ƒx シェーダー</button><button data-add-script="pen">🖌 ペン</button><button data-add-script="geek">⌨ ギークペン</button></span></span></header>
+      <div id="codeFileList"></div>
+      <span class="code-spacer"></span>
+      <button id="codeMaxButton">⤢ 最大化</button>
+      <button id="compileButton" class="compile-button">コンパイル</button>
+      <small id="compileStatus">未コンパイル</small>
+    </aside>
+    <div class="code-editor-wrap"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="codeEditor" spellcheck="false" aria-label="コードエディタ"></textarea></div>
+    <div class="code-font-size"><button id="codeFontSmaller" title="フォントを小さく">A-</button><span id="codeFontSizeValue">13px</span><button id="codeFontLarger" title="フォントを大きく">A+</button></div>
+  </section>
+
+  <footer class="status">
+    <span>RGB/アルファ 8ビット</span>
+    <span class="spacer"></span><span id="zoom">100%</span><span>準備完了</span>
+  </footer>
+  <div class="resize dock-handle" id="dockResize"></div>
+</div>
+    <script src="../lib/mathematics.js"></script>
+    <script src="../lib/geometry.js"></script>
+    <script type="text/javascript" src="wgsl.js?v=202612290108"></script>
+    <script type="text/javascript" src="main.js?v=202612290108"></script>
+    <script type="text/javascript" src="storage.js?v=202612290108"></script>
+    <script type="text/javascript" src="pen.js?v=202612290108"></script>
+    <script type="text/javascript" src="file.js?v=202612290108"></script>
+        <script type="text/javascript" src="ui.js?v=202612290108"></script>
+</html>
