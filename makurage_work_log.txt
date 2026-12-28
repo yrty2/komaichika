@@ -1,3 +1,4 @@
+#HERE HOW AI CONTRIBUTED TO THIS PROJECT
 
 2026-12-27 21:01 style.css: viewportをflex columnにし、doc-tabを28px固定、canvasをflex:1にしてヘッダーの下に配置
 2026-12-27 21:35 ../lib/geometry.js: WGPUにgetGPUTexture()を追加。呼ぶと以降render()が中間GPUTextureへ描画してcanvasへコピーし、そのテクスチャを返す
