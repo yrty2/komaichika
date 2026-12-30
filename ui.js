@@ -1,5 +1,6 @@
 const app=document.querySelector('#app');
 const tools=document.querySelector('#tools');
+let draggedPenName=null;
 function renderPenTools(){
   tools.innerHTML='';
   const names=scripts.filter(script=>script.type==='pen'||script.type==='geek').map(script=>script.name);
@@ -8,20 +9,61 @@ function renderPenTools(){
     empty.className='pen-tools-empty';
     empty.textContent='ペンなし';
     tools.appendChild(empty);
-    return;
+  }else{
+    if(!names.includes(pen.function))pen.function=names[0];
+    names.forEach(name=>{
+      const button=document.createElement('button');
+      button.className='pen-tool'+(currentTool==='pen'&&pen.function===name?' active':'');
+      const script=scripts.find(item=>item.name===name);
+      button.textContent=name+(script&&!script.compiled?'*':'');
+      button.title=name+(script&&!script.compiled?'（未コンパイル）':'');
+      button.draggable=true;
+      button.addEventListener('click',()=>{
+        pen.function=name;
+        currentTool='pen';
+        renderPenTools();
+      });
+      button.addEventListener('dragstart',e=>{
+        draggedPenName=name;
+        e.dataTransfer.effectAllowed='move';
+        e.dataTransfer.setData('text/plain',name);
+      });
+      button.addEventListener('dragover',e=>{
+        if(!draggedPenName||draggedPenName===name)return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect='move';
+      });
+      button.addEventListener('drop',e=>{
+        e.preventDefault();
+        const from=scripts.findIndex(script=>script.name===draggedPenName);
+        const to=scripts.findIndex(script=>script.name===name);
+        if(from<0||to<0)return;
+        const [moved]=scripts.splice(from,1);
+        scripts.splice(to,0,moved);
+        draggedPenName=null;
+        renderPenTools();
+        renderCodeFiles();
+        if(typeof save==='function')save();
+      });
+      button.addEventListener('dragend',()=>draggedPenName=null);
+      tools.appendChild(button);
+    });
   }
-  if(!names.includes(pen.function))pen.function=names[0];
-  names.forEach(name=>{
+  const fixedTools=document.createElement('div');
+  fixedTools.className='fixed-tools';
+  fixedTools.appendChild(document.createElement('hr'));
+  for(const [tool,label] of [['circle-outline','○ 円周'],['circle-fill','● 円'],['select','▭ エリア選択']]){
     const button=document.createElement('button');
-    button.className='pen-tool'+(pen.function===name?' active':'');
-    button.textContent=name;
-    button.title=name;
+    button.className='pen-tool'+(currentTool===tool?' active':'');
+    button.textContent=label;
+    button.title=label;
     button.addEventListener('click',()=>{
-      pen.function=name;
+      currentTool=tool;
       renderPenTools();
     });
-    tools.appendChild(button);
-  });
+    fixedTools.appendChild(button);
+  }
+  tools.appendChild(fixedTools);
 }
 renderPenTools();
 // undo/redo: layers全体のスナップショット
@@ -36,7 +78,8 @@ function cloneLayer(layer,copyTextures=true){
   if(layer.pixels)copy.pixels=copyTextures?new Uint16Array(layer.pixels):layer.pixels;
   if(layer.children)copy.children=layer.children.map(child=>cloneLayer(child,copyTextures));
   if(layer.index)copy.index=[...layer.index];
-  for(const k of ['const0','const1','const2'])if(layer[k])copy[k]=[...layer[k]];
+  for(const k of ['const0','const1','const2','color0','color1','color2'])if(layer[k])copy[k]=[...layer[k]];
+  for(const k of ['float0','float1','float2'])copy[k]=layer[k]??0;
   return copy;
 }
 function snapshotLayers(){
@@ -153,17 +196,13 @@ function renderLayers(){
       row.dataset.type=layer.type;
       row.style.paddingLeft=(10+depth*18)+'px';
       const groupMark=layer.type==='group'?(layer.open===false?'▶':'▼'):'';
-      row.innerHTML=`<button class="layer-eye" title="表示/非表示">${layer.visible===false?'—':'👁'}</button><span class="thumb ${layer.type}"></span><span class="layer-name"></span><span>${groupMark} ${Math.round((layer.alpha??layer.opacity??1)*100)}%</span>`;
-      if(layer.type==='group'){
-        row.querySelector('.thumb').textContent=info.icon;
-      }else{
-        if(!layer.thumbCanvas){
-          layer.thumbCanvas=document.createElement('canvas');
-          layer.thumbCanvas.width=64;layer.thumbCanvas.height=64;
-          layer.thumbCanvas.className='layer-thumb-canvas';
-        }
-        row.querySelector('.thumb').appendChild(layer.thumbCanvas);
+      row.innerHTML=`<button class="layer-eye" title="表示/非表示">${layer.visible===false?'—':'👁'}</button><span class="thumb ${layer.type}"></span><span class="layer-name"></span><span>${groupMark} ${layer.type==='shader'?'シェーダー ':''}${Math.round((layer.alpha??layer.opacity??1)*100)}%</span>`;
+      if(!layer.thumbCanvas){
+        layer.thumbCanvas=document.createElement('canvas');
+        layer.thumbCanvas.width=64;layer.thumbCanvas.height=64;
+        layer.thumbCanvas.className='layer-thumb-canvas';
       }
+      row.querySelector('.thumb').appendChild(layer.thumbCanvas);
       const name=document.createElement('span');
       name.textContent=layer.name;
       const small=document.createElement('small');
@@ -245,7 +284,8 @@ addLayerMenu.addEventListener('click',e=>{
   const button=e.target.closest('[data-add-layer]');
   if(!button||button.disabled)return;
   addLayerMenu.hidden=true;
-  addLayer(button.dataset.addLayer);
+  if(button.dataset.addLayer==='file')document.querySelector('#loadImageInput').click();
+  else addLayer(button.dataset.addLayer);
 });
 document.addEventListener('click',e=>{
   if(!e.target.closest('.add-layer-wrap'))addLayerMenu.hidden=true;
@@ -269,6 +309,13 @@ function syncLayerControls(){
     constX.value=Number(value[0]).toFixed(3);
     constY.value=Number(value[1]).toFixed(3);
     document.querySelectorAll('.const-select').forEach(b=>b.classList.toggle('active',Number(b.dataset.constIndex)===selectedConstIndex));
+    document.querySelectorAll('.float-uniform').forEach(input=>{
+      input.value=activeLayer['float'+input.dataset.floatIndex]??[0,0,0][input.dataset.floatIndex];
+    });
+    document.querySelectorAll('.color-uniform').forEach(b=>{
+      const c=activeLayer['color'+b.dataset.colorIndex]||[0,0,0,1];
+      b.style.background=`rgba(${Math.round(c[0]*255)},${Math.round(c[1]*255)},${Math.round(c[2]*255)},${c[3]??1})`;
+    });
   }
 }
 document.querySelector('#uniformToggleButton').addEventListener('click',()=>{
@@ -278,6 +325,18 @@ document.querySelector('#uniformToggleButton').addEventListener('click',()=>{
 });
 document.querySelectorAll('.const-select').forEach(b=>b.addEventListener('click',()=>{
   selectedConstIndex=Number(b.dataset.constIndex);syncLayerControls();
+}));
+document.querySelectorAll('.color-uniform').forEach(b=>b.addEventListener('click',()=>{
+  if(!activeLayer)return;
+  const alpha=parseInt(document.getElementById('pen-alpha').value)/100;
+  activeLayer['color'+b.dataset.colorIndex]=[pen.color[0],pen.color[1],pen.color[2],alpha];
+  syncLayerControls();
+  if(typeof save==='function')save();
+}));
+document.querySelectorAll('.float-uniform').forEach(input=>input.addEventListener('input',()=>{
+  if(!activeLayer)return;
+  activeLayer['float'+input.dataset.floatIndex]=parseFloat(input.value)||0;
+  if(typeof save==='function')save();
 }));
 [constX,constY].forEach(input=>input.addEventListener('input',()=>{
   if(!activeLayer)return;
@@ -360,33 +419,52 @@ const codeEditor=document.querySelector('#codeEditor');
 const compileStatus=document.querySelector('#compileStatus');
 const codeFileList=document.querySelector('#codeFileList');
 const codeHighlight=document.querySelector('#codeHighlight');
+const codeLineNumbers=document.querySelector('#codeLineNumbers');
+const codeCurrentLine=document.querySelector('#codeCurrentLine');
 let lastHighlightCode=null;
 function updateCodeHighlight(){
-  if(codeEditor.value===lastHighlightCode){codeHighlight.scrollTop=codeEditor.scrollTop;codeHighlight.scrollLeft=codeEditor.scrollLeft;return;}
+  if(codeEditor.value===lastHighlightCode){syncCodeScroll();return;}
   lastHighlightCode=codeEditor.value;
   const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  const code=codeEditor.value;
-  const pattern=/(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(@\w+)|\b(fn|function|return|var|let|const|if|else|for|while|struct|true|false|null|undefined|new|typeof)\b|\b(vec2f|vec3f|vec4f|vec2|vec3|vec4|f32|i32|u32|bool|texture_2d|sampler)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)(?=\s*\()/g;
-  let html='',last=0,m;
-  while((m=pattern.exec(code))){
-    html+=esc(code.slice(last,m.index));
-    const cls=m[1]?'tok-comment':m[2]?'tok-string':m[3]?'tok-attr':m[4]?'tok-keyword':m[5]?'tok-type':m[6]?'tok-number':'tok-function';
-    html+=`<span class="${cls}">${esc(m[0])}</span>`;
-    last=m.index+m[0].length;
+  const classes={comment:'tok-comment',string:'tok-string',marker:'tok-marker',attr:'tok-attr',keyword:'tok-keyword',type:'tok-type',number:'tok-number',function:'tok-function'};
+  codeHighlight.innerHTML=tokenizeWGSL(codeEditor.value).map(t=>classes[t.type]?`<span class="${classes[t.type]}">${esc(t.value)}</span>`:esc(t.value)).join('')+'\n';
+  syncCodeScroll();
+}
+function syncCodeScroll(){
+  codeHighlight.style.transform=`translate(${-codeEditor.scrollLeft}px,${-codeEditor.scrollTop}px)`;
+  codeLineNumbers.style.transform=`translateY(${-codeEditor.scrollTop}px)`;
+}
+let lastLineCount=-1,lastCurrentLine=-1;
+function updateCodeLineNumbers(){
+  const lines=codeEditor.value.split('\n').length;
+  const current=codeEditor.value.slice(0,codeEditor.selectionStart).split('\n').length;
+  if(lines!==lastLineCount){
+    lastLineCount=lines;lastCurrentLine=-1;
+    let html='';
+    for(let i=1;i<=lines;i++)html+='<div>'+i+'</div>';
+    codeLineNumbers.innerHTML=html;
   }
-  html+=esc(code.slice(last))+'\n';
-  codeHighlight.innerHTML=html;
-  codeHighlight.scrollTop=codeEditor.scrollTop;
-  codeHighlight.scrollLeft=codeEditor.scrollLeft;
+  lastCurrentLine=current;
+  syncCodeScroll();
+  const lineHeight=codeFontSize*1.5;
+  codeCurrentLine.style.height=lineHeight+'px';
+  codeCurrentLine.style.top=(10+(current-1)*lineHeight-codeEditor.scrollTop)+'px';
 }
 codeEditor.addEventListener('scroll',()=>{
-  codeHighlight.scrollTop=codeEditor.scrollTop;
-  codeHighlight.scrollLeft=codeEditor.scrollLeft;
+  syncCodeScroll();
+  updateCodeLineNumbers();
 });
+codeEditor.addEventListener('click',updateCodeLineNumbers);
+codeEditor.addEventListener('keyup',updateCodeLineNumbers);
+document.addEventListener('selectionchange',()=>{if(document.activeElement===codeEditor)updateCodeLineNumbers();});
+codeEditor.addEventListener('input',updateCodeLineNumbers);
+codeEditor.addEventListener('focus',updateCodeLineNumbers);
 let codeFontSize=Math.min(32,Math.max(8,parseInt(localStorage['komaichika-code-font-size'])||13));
 function applyCodeFontSize(){
   codeEditor.style.fontSize=codeFontSize+'px';
   codeHighlight.style.fontSize=codeFontSize+'px';
+  codeLineNumbers.style.fontSize=codeFontSize+'px';
+  updateCodeLineNumbers();
   document.querySelector('#codeFontSizeValue').textContent=codeFontSize+'px';
   localStorage['komaichika-code-font-size']=codeFontSize;
 }
@@ -403,6 +481,7 @@ function saveCurrentScript(){
   if(currentScript&&currentScript.code!==codeEditor.value){
     currentScript.code=codeEditor.value;
     currentScript.compiled=false;
+    currentScript.updatedAt=Date.now();
   }
 }
 function updateLayerScriptReference(oldName,newName,list=layers){
@@ -424,6 +503,7 @@ function renameScript(script){
   renderCodeFiles();
   renderLayers();
   if(typeof renderScriptList==='function')renderScriptList();
+  if(typeof save==='function')save();
 }
 function deleteScript(script){
   if(!confirm(`${script.name} を削除する？`))return;
@@ -435,26 +515,27 @@ function deleteScript(script){
     currentScript=scripts[Math.min(index,scripts.length-1)]||null;
     codeEditor.value=currentScript?currentScript.code:'';
   }
-  compileStatus.textContent='未コンパイル';
+  if(compileStatus)compileStatus.textContent='未コンパイル';
   renderCodeFiles();
   renderLayers();
   if(typeof renderScriptList==='function')renderScriptList();
+  if(typeof save==='function')save();
 }
 function renderCodeFiles(){
   updateCodeHighlight();
   codeFileList.innerHTML='';
-  scripts.forEach(script=>{
+  [...scripts].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).forEach(script=>{
     const row=document.createElement('div');
     row.className='code-file-row'+(script===currentScript?' active':'');
     const button=document.createElement('button');
     button.className='code-file'+(script===currentScript?' active':'');
-    button.textContent=(script.type==='wgsl'?'ƒx ':script.code.includes('@compute')?'⌨ ':'🖌 ')+script.name;
+    button.textContent=(script.type==='wgsl'?'ƒx ':script.type==='geek'?'⌨ ':'🖌 ')+script.name+(script.compiled?'':'*');
     button.title=script.name;
     button.addEventListener('click',()=>{
       saveCurrentScript();
       currentScript=script;
       codeEditor.value=script.code;
-      compileStatus.textContent='未コンパイル';
+      if(compileStatus)compileStatus.textContent='未コンパイル';
       renderCodeFiles();
       codeEditor.focus();
     });
@@ -491,13 +572,13 @@ codeEditor.addEventListener('keydown',e=>{
     }
     return;
   }
-  if(e.key==='}'){
+  if(e.key==='}'||e.key===')'||e.key===']'){
     const start=codeEditor.selectionStart;
     const lineStart=codeEditor.value.lastIndexOf('\n',start-1)+1;
     const before=codeEditor.value.slice(lineStart,start);
     if(/^ {4,}$/.test(before)){
       e.preventDefault();
-      codeEditor.setRangeText('}',start-4,codeEditor.selectionEnd,'end');
+      codeEditor.setRangeText(e.key,start-4,codeEditor.selectionEnd,'end');
       codeEditor.dispatchEvent(new Event('input',{bubbles:true}));
       return;
     }
@@ -508,9 +589,9 @@ codeEditor.addEventListener('keydown',e=>{
   const lineStart=before.lastIndexOf('\n')+1;
   const line=before.slice(lineStart);
   const indent=(line.match(/^ */)||[''])[0];
-  const extra=line.trimEnd().endsWith('{')?'    ':'';
+  const extra=/[{\(\[]$/.test(line.trimEnd())?'    ':'';
   const after=codeEditor.value.slice(end);
-  const closing=/^ *}/.test(after);
+  const closing=/^ *[})\]]/.test(after);
   e.preventDefault();
   const insertion='\n'+indent+extra+(closing?'\n'+indent:'');
   codeEditor.setRangeText(insertion,start,end,'end');
@@ -521,9 +602,13 @@ codeEditor.addEventListener('input',()=>{
   if(currentScript){
     currentScript.code=codeEditor.value;
     currentScript.compiled=false;
+    currentScript.updatedAt=Date.now();
   }
-  compileStatus.textContent='未コンパイル';
+  if(compileStatus)compileStatus.textContent='未コンパイル';
   updateCodeHighlight();
+  updateCodeLineNumbers();
+  renderCodeFiles();
+  if(typeof save==='function')save();
 });
 codeEditor.value=currentScript?currentScript.code:'';
 renderCodeFiles();
@@ -540,17 +625,45 @@ function addScript(type){
   if(!name)return;
   if(scripts.some(script=>script.name===name)){alert('同じ名前のスクリプトがあるよ');return;}
   const code=type==='geek'
-    ?`@compute @workgroup_size(8,8)\nfn main(@builtin(global_invocation_id) id:vec3u){\n    let xy=vec2i(id.xy)+vec2i(u.origin);\n    if(xy.x<0||xy.y<0||xy.x>=i32(u.width)||xy.y>=i32(u.height)){return;}\n    let old=textureLoad(paintIn,xy,0);\n    let center=vec2f(xy)+.5;\n    let dist=segmentDistance(center,u.penFrom,u.penTo);\n    var out=old;\n    if(dist<=u.size){out=blend(old,penColor);}\n    textureStore(paintOut,xy,out);\n}\n`
+    ?`@compute @workgroup_size(8,8)\nfn main(@builtin(global_invocation_id) id:vec3u){\n    let xy=vec2i(id.xy)+vec2i(u.origin);\n    if(xy.x<0||xy.y<0||xy.x>=i32(u.width)||xy.y>=i32(u.height)){return;}\n    let old=textureLoad(paintIn,xy,0);\n    let center=vec2f(xy)+.5;\n    let dist=segmentDistance(center,u.penFrom,u.penTo);\n    var out=old;\n    if(dist<=u.size){out=blend(old,penColor,1);}\n    textureStore(paintOut,xy,out);\n}\n`
     :type==='pen'
-    ?`fn penmain(color:vec4f,p:vec2f,dist:f32)->vec4f{\n    return blend(color,penColor);\n}\n`
+    ?`fn penmain(color:vec4f,p:vec2f,dist:f32)->vec4f{\n    return blend(color,penColor,1);\n}\n`
     :`@fragment\nfn fragmain(@location(0) uv:vec2f)->@location(0) vec4f{\n    var p:vec2f=uv*vec2f(1,-1);\n    var c:vec4f=getcolor(p);\n    return c;\n}\n`;
-  createScript(name,code,type==='geek'?'pen':type);
+  createScript(name,code,type);
   currentScript=scripts[scripts.length-1];
   codeEditor.value=currentScript.code;
-  compileStatus.textContent='未コンパイル';
+  if(compileStatus)compileStatus.textContent='未コンパイル';
   renderCodeFiles();
   if(typeof renderScriptList==='function')renderScriptList();
   renderPenTools();
+  if(typeof save==='function')save();
+  codeEditor.focus();
+}
+
+const sampleScripts={
+  normal:{name:'通常',type:'pen',code:`fn penmain(color:vec4f,p:vec2f,dist:f32)->vec4f{\n    return blend(color,penColor,1);\n}\n`},
+  eraser:{name:'消しゴム',type:'pen',code:`fn penmain(color:vec4f,p:vec2f,dist:f32)->vec4f{\n    return vec4f(0);\n}\n`},
+  symmetry:{name:'左右対称',type:'geek',code:`@full\n@compute @workgroup_size(8,8)\nfn main(@builtin(global_invocation_id) id:vec3u){\n    let xy=vec2i(id.xy)+vec2i(u.origin);\n    if(xy.x<0||xy.y<0||xy.x>=i32(u.width)||xy.y>=i32(u.height)){return;}\n    let old=textureLoad(paintIn,xy,0);\n    let center=vec2f(xy)+.5;\n    let mirrorFrom=vec2f(u.width-u.penFrom.x,u.penFrom.y);\n    let mirrorTo=vec2f(u.width-u.penTo.x,u.penTo.y);\n    let dist=min(segmentDistance(center,u.penFrom,u.penTo),segmentDistance(center,mirrorFrom,mirrorTo));\n    var out=old;\n    if(dist<=u.size){out=blend(old,penColor,1);}\n    textureStore(paintOut,xy,out);\n}\n`},
+  grayscale:{name:'白黒化',type:'wgsl',code:`@fragment\nfn fragmain(@location(0) uv:vec2f)->@location(0) vec4f{\n    var p:vec2f=uv*vec2f(1,-1);\n    var c:vec4f=getcolor(p);\n    let g=dot(c.rgb,vec3f(.299,.587,.114));\n    return vec4f(vec3f(g),c.a);\n}\n`}
+};
+function addSampleScript(key){
+  const sample=sampleScripts[key];
+  if(!sample)return;
+  saveCurrentScript();
+  let name=sample.name;
+  if(scripts.some(script=>script.name===name)){
+    let i=2;
+    while(scripts.some(script=>script.name===name+i))i++;
+    name=name+i;
+  }
+  createScript(name,sample.code,sample.type);
+  currentScript=scripts[scripts.length-1];
+  codeEditor.value=currentScript.code;
+  if(compileStatus)compileStatus.textContent='未コンパイル';
+  renderCodeFiles();
+  if(typeof renderScriptList==='function')renderScriptList();
+  renderPenTools();
+  if(typeof save==='function')save();
   codeEditor.focus();
 }
 addScriptButton.addEventListener('click',e=>{
@@ -558,6 +671,12 @@ addScriptButton.addEventListener('click',e=>{
   addScriptMenu.hidden=!addScriptMenu.hidden;
 });
 addScriptMenu.addEventListener('click',e=>{
+  if(e.target.closest('#sampleScriptButton')){
+    e.stopPropagation();
+    addScriptMenu.hidden=true;
+    document.querySelector('#sampleMenuOverlay').hidden=false;
+    return;
+  }
   const button=e.target.closest('[data-add-script]');
   if(!button)return;
   addScriptMenu.hidden=true;
@@ -572,14 +691,17 @@ addEventListener('keydown',e=>{
     document.querySelector('#compileButton').click();
   }
 });
-document.querySelector('#compileButton').addEventListener('click',()=>{
+document.querySelector('#compileButton').addEventListener('click',async()=>{
   saveCurrentScript();
+  const statusMessage=document.querySelector('#statusMessage');
   try{
-    compileAll();
+    await compileAll();
     renderPenTools();
-    compileStatus.textContent='コンパイル完了';
+    if(compileStatus)compileStatus.textContent='コンパイル完了';
+    if(statusMessage){statusMessage.textContent='コンパイル完了';statusMessage.style.color='';}
   }catch(error){
-    compileStatus.textContent='コンパイル失敗: '+error.message;
+    if(compileStatus)compileStatus.textContent='コンパイル失敗';
+    if(statusMessage){statusMessage.textContent='コンパイル失敗: '+error.message;statusMessage.style.color='#ff6666';}
     console.error(error);
   }
 });
@@ -604,6 +726,7 @@ codeMaxButton.addEventListener('click',()=>{
   codeMaximized=!codeMaximized;
   app.classList.toggle('code-maximized',codeMaximized);
   codeMaxButton.textContent=codeMaximized ? '⤡ 戻す' : '⤢ 最大化';
+  codeEditor.focus();
 });
 
 // 右ドックのƒx: WGSLスクリプト一覧から選び、現在のレイヤーのsourceへ名前を設定する
@@ -626,7 +749,7 @@ function renderScriptList(){
     const button=document.createElement('button');
     button.className='script-item';
     button.dataset.script=script.name;
-    button.innerHTML=`ƒx ${script.name}<small>WGSLスクリプト</small>`;
+    button.innerHTML=`ƒx ${script.name}${script.compiled?'':'*'}<small>WGSLスクリプト</small>`;
     button.addEventListener('click',()=>{
       if(!activeLayer){scriptStatus.textContent='適用先のレイヤーがない';return;}
       activeLayer.source=script.name;
@@ -659,6 +782,26 @@ const hueBar=document.querySelector('#hueBar');
 const saturationBar=document.querySelector('#saturationBar');
 const valueBar=document.querySelector('#valueBar');
 let colorH=0,colorS=1,colorV=1;
+let colorHistory=JSON.parse(localStorage.getItem('komaichika-color-history')||'[]');
+function renderColorHistory(){
+  const box=document.querySelector('#colorHistory');
+  box.innerHTML='';
+  for(const rgb of colorHistory){
+    const button=document.createElement('button');
+    button.style.background=rgbCss(rgb);
+    button.title=`RGB ${rgb.map(x=>Math.round(x*255)).join(', ')}`;
+    button.addEventListener('click',()=>setColorFromRgb([...rgb]));
+    box.appendChild(button);
+  }
+}
+function addColorHistory(rgb){
+  const key=rgb.map(x=>Math.round(x*255)).join(',');
+  colorHistory=colorHistory.filter(c=>c.map(x=>Math.round(x*255)).join(',')!==key);
+  colorHistory.unshift([...rgb]);
+  colorHistory=colorHistory.slice(0,18);
+  localStorage.setItem('komaichika-color-history',JSON.stringify(colorHistory));
+  renderColorHistory();
+}
 function hsvToRgb(h,s,v){
   h=(((h%360)+360)%360)/360;
   const i=Math.floor(h*6),f=h*6-i;
@@ -735,12 +878,19 @@ updateColor();
 const fileMenu=document.querySelector('#fileMenu');
 const layerMenu=document.querySelector('#layerMenu');
 document.addEventListener('click',()=>{document.querySelectorAll('.menu-dropdown').forEach(m=>m.hidden=true);});
-document.querySelector('#loadImageButton').addEventListener('click',()=>document.querySelector('#loadImageInput').click());
 document.querySelector('#loadImageInput').addEventListener('change',e=>{
   if(e.target.files[0])loadImageFile(e.target.files[0]);
   e.target.value='';
 });
 document.querySelector('#savePngButton').addEventListener('click',()=>exportPNG());
+document.querySelector('#saveProjectButton').addEventListener('click',()=>exportProjectJSON());
+document.querySelector('#loadProjectButton').addEventListener('click',()=>document.querySelector('#loadProjectInput').click());
+document.querySelector('#saveBrowserButton').addEventListener('click',()=>saveProjectToBrowser());
+document.querySelector('#loadBrowserButton').addEventListener('click',()=>loadProjectFromBrowser());
+document.querySelector('#loadProjectInput').addEventListener('change',e=>{
+  if(e.target.files[0])loadProjectJSON(e.target.files[0]);
+  e.target.value='';
+});
 document.querySelector('#renameProjectButton').addEventListener('click',()=>{
   const name=prompt('プロジェクト名を変更',project.name||'無題');
   if(name===null)return;
@@ -777,3 +927,75 @@ document.querySelectorAll('[data-menu-add-script]').forEach(b=>b.addEventListene
 document.querySelector('#shortcutButton').addEventListener('click',()=>{
   alert('Ctrl+S: コンパイル\nCtrl+Z: 元に戻す\nCtrl+Shift+Z / Ctrl+Y: やり直す\nTab: 4スペース\nAlt+クリック: const位置指定（通常レイヤー）');
 });
+
+document.querySelector('#sampleMenuOverlay').addEventListener('click',e=>{
+  const overlay=document.querySelector('#sampleMenuOverlay');
+  if(e.target===overlay||e.target.closest('#sampleMenuClose')){overlay.hidden=true;return;}
+  const button=e.target.closest('[data-sample-script]');
+  if(button){overlay.hidden=true;addSampleScript(button.dataset.sampleScript);}
+});
+addEventListener('keydown',e=>{
+  if(e.key==='Escape')document.querySelector('#sampleMenuOverlay').hidden=true;
+});
+
+function ensurePenUniforms(){
+  penUniforms.const0=penUniforms.const0||[0,0];
+  const defaults=[[0,0,0,1],[1,1,1,1],[1,0,0,1],[0,1,0,1],[0,0,1,1]];
+  for(let i=0;i<5;i++)penUniforms['color'+i]=penUniforms['color'+i]||defaults[i];
+  return penUniforms;
+}
+function syncPenUniformInline(){
+  const u=ensurePenUniforms();
+  document.querySelectorAll('[data-pen-const]').forEach(input=>{input.value=u.const0[input.dataset.axis];});
+  document.querySelectorAll('[data-pen-color]').forEach(button=>{
+    const c=u['color'+button.dataset.penColor];
+    button.style.background=`rgba(${Math.round(c[0]*255)},${Math.round(c[1]*255)},${Math.round(c[2]*255)},${c[3]??1})`;
+  });
+}
+document.querySelectorAll('[data-pen-const]').forEach(input=>input.addEventListener('input',()=>{
+  ensurePenUniforms().const0[input.dataset.axis]=parseFloat(input.value)||0;
+  savePenUniforms();
+}));
+document.querySelectorAll('[data-pen-color]').forEach(button=>button.addEventListener('click',()=>{
+  const alpha=parseInt(document.getElementById('pen-alpha').value)/100;
+  ensurePenUniforms()['color'+button.dataset.penColor]=[pen.color[0],pen.color[1],pen.color[2],alpha];
+  syncPenUniformInline();
+  savePenUniforms();
+}));
+syncPenUniformInline();
+
+renderColorHistory();
+
+let codeHeightBeforeHide='';
+document.querySelector('#codeHideButton').addEventListener('click',()=>{
+  codeHeightBeforeHide=app.style.getPropertyValue('--code-h');
+  app.style.setProperty('--code-h','0px');
+  app.classList.add('code-hidden');
+  document.querySelector('#codeShowButton').hidden=false;
+});
+document.querySelector('#codeShowButton').addEventListener('click',()=>{
+  app.classList.remove('code-hidden');
+  if(codeHeightBeforeHide)app.style.setProperty('--code-h',codeHeightBeforeHide);
+  else app.style.removeProperty('--code-h');
+  document.querySelector('#codeShowButton').hidden=true;
+});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="TEXTAREA"||e.target.tagName==="INPUT")return;
+  const n=Number(e.key);
+  if(n>=1&&n<=9&&colorHistory[n-1])setColorFromRgb([...colorHistory[n-1]]);
+});
+
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  const script=scripts.find(s=>{
+    const m=s.code.match(/@shortcut\(([^)]+)\)/);
+    return m&&m[1].trim().toLowerCase()===e.key.toLowerCase();
+  });
+  if(script){
+    pen.function=script.name;
+    currentTool='pen';
+    renderPenTools();
+  }
+});
+
+document.querySelector('#resetViewButton').addEventListener('click',()=>{zoom=0;viewOffset=[0,0];});

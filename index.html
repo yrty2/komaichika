@@ -3,15 +3,15 @@
     <head>
         <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
         <title>こまいちか</title>
-        <link rel="stylesheet" href="style.css?v=202612290108">
+        <link rel="stylesheet" href="style.css?v=202612310011">
     </head>
     <div class="app" id="app">
     <!--最上位バー-->
   <nav class="menu">
     <b>こまいちか</b>
     <span class="menu-wrap"><button id="fileMenuButton">ファイル</button><span class="menu-dropdown" id="fileMenu" hidden>
-      <button id="newProjectButton">新規プロジェクト</button><button id="loadImageButton">読み込み</button>
-      <button id="savePngButton">PNGとして保存</button>
+      <button id="newProjectButton">新規プロジェクト</button>
+      <button id="savePngButton">PNGとして保存</button><button id="saveProjectButton">プロジェクトを保存</button><button id="loadProjectButton">プロジェクトを読み込み</button><button id="saveBrowserButton">ブラウザ上に保存</button><button id="loadBrowserButton">ブラウザ上から読み込み</button>
       <button id="renameProjectButton">プロジェクト名を変更</button>
     </span></span>
     <span class="menu-wrap"><button id="editMenuButton">編集</button><span class="menu-dropdown" id="editMenu" hidden>
@@ -32,7 +32,7 @@
       <button data-menu-add-script="pen">ペンを追加</button>
       <button data-menu-add-script="geek">ギークペンを追加</button>
     </span></span>
-    <input id="loadImageInput" type="file" accept="image/*" hidden>
+    <input id="loadImageInput" type="file" accept="image/*" hidden><input id="loadProjectInput" type="file" accept=".json,application/json" hidden>
     <button>設定</button><button>ウィンドウ</button>
     <span class="menu-wrap"><button id="helpMenuButton">ヘルプ</button><span class="menu-dropdown" id="helpMenu" hidden>
       <button id="shortcutButton">キーボードショートカット</button>
@@ -45,7 +45,7 @@
     <label>大きさ <input type="number" id="pen-size" value="0" style="width:64px" onchange="pen.size=parseInt(this.value)"> px</label>
     <button id="undoButton" title="元に戻す (Ctrl+Z)">↶</button>
     <button id="redoButton" title="やり直す (Ctrl+Shift+Z)">↷</button>
-    <span class="optional">野獣先輩イキスギ</span>
+    <button id="backgroundToggle" title="背景を白黒チェック柄にする">背景: 白</button><button id="resetViewButton" title="offsetとzoomをリセット">表示リセット</button><span class="optional pen-constant-label">ペン定数</span><span class="pen-uniform-inline"><label>CP <input data-pen-const="0" data-axis="0" type="number" step="0.01" value="0"><input data-pen-const="0" data-axis="1" type="number" step="0.01" value="0"></label><button data-pen-color="0" class="pen-color-uniform" title="クリックで現在の色を設定">color0</button><button data-pen-color="1" class="pen-color-uniform" title="クリックで現在の色を設定">color1</button><button data-pen-color="2" class="pen-color-uniform" title="クリックで現在の色を設定">color2</button><button data-pen-color="3" class="pen-color-uniform" title="クリックで現在の色を設定">color3</button><button data-pen-color="4" class="pen-color-uniform" title="クリックで現在の色を設定">color4</button></span>
   </section>
 
   <aside class="tools" id="tools"></aside>
@@ -59,9 +59,12 @@
     <section class="panel color-panel">
       <header><span id="dockPanelTitle">色相環</span></header>
       <div class="body" id="colorBody">
-        <div class="color-wheel-wrap">
-          <canvas id="colorWheel" width="256" height="256"></canvas>
-          <div id="colorWheelMarker"></div>
+        <div class="color-top-row">
+          <div id="colorHistory" title="使用色の履歴"></div>
+          <div class="color-wheel-wrap">
+            <canvas id="colorWheel" width="256" height="256"></canvas>
+            <div id="colorWheelMarker"></div>
+          </div>
         </div>
         <div class="color-preview-row">
           <div id="colorPreview"></div>
@@ -87,6 +90,12 @@
         <button data-const-index="2" class="const-select">const2</button>
         <input id="constX" type="number" step="0.01" value="0">
         <input id="constY" type="number" step="0.01" value="0">
+        <button data-color-index="0" class="color-uniform" title="クリックで現在の色を設定">color0</button>
+        <button data-color-index="1" class="color-uniform" title="クリックで現在の色を設定">color1</button>
+        <button data-color-index="2" class="color-uniform" title="クリックで現在の色を設定">color2</button>
+        <label>float0 <input data-float-index="0" class="float-uniform" type="number" step="0.01" value="0"></label>
+        <label>float1 <input data-float-index="1" class="float-uniform" type="number" step="0.01" value="0"></label>
+        <label>float2 <input data-float-index="2" class="float-uniform" type="number" step="0.01" value="0"></label>
       </div>
       <div class="panel-actions">
         <span class="add-layer-wrap">
@@ -95,7 +104,7 @@
             <button data-add-layer="draw">通常レイヤー</button>
             <button data-add-layer="shader">シェーダーレイヤー</button>
             <button data-add-layer="group">レイヤーグループ</button>
-            <button data-add-layer="file" disabled title="未実装">ファイル読み込み</button>
+            <button data-add-layer="file">ファイル読み込み</button>
           </span>
         </span>
         <button id="shaderScriptButton" title="現在のレイヤーにWGSLスクリプトを適用">ƒx</button>
@@ -111,29 +120,29 @@
   <section class="code-panel" id="codePanel">
     <div class="code-resize" id="codeResize" title="ドラッグで高さを変更"></div>
     <aside class="code-files">
-      <header>コード <span class="add-script-wrap"><button id="addScriptButton" title="新規スクリプト">＋</button><span class="add-script-menu" id="addScriptMenu" hidden><button data-add-script="wgsl">ƒx シェーダー</button><button data-add-script="pen">🖌 ペン</button><button data-add-script="geek">⌨ ギークペン</button></span></span></header>
+      <header><button id="codeHideButton" title="コードスペースを非表示">−</button>コード <span class="add-script-wrap"><button id="addScriptButton" title="新規スクリプト">＋</button><span class="add-script-menu" id="addScriptMenu" hidden><button data-add-script="wgsl">ƒx シェーダー</button><button data-add-script="pen">🖌 ペン</button><button data-add-script="geek">⌨ ギークペン</button><button id="sampleScriptButton">サンプル</button></span></span></header>
       <div id="codeFileList"></div>
       <span class="code-spacer"></span>
       <button id="codeMaxButton">⤢ 最大化</button>
       <button id="compileButton" class="compile-button">コンパイル</button>
-      <small id="compileStatus">未コンパイル</small>
     </aside>
-    <div class="code-editor-wrap"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="codeEditor" spellcheck="false" aria-label="コードエディタ"></textarea></div>
+    <div class="code-editor-wrap"><div id="codeCurrentLine"></div><div id="codeLineNumbers" aria-hidden="true"></div><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="codeEditor" spellcheck="false" aria-label="コードエディタ"></textarea></div>
     <div class="code-font-size"><button id="codeFontSmaller" title="フォントを小さく">A-</button><span id="codeFontSizeValue">13px</span><button id="codeFontLarger" title="フォントを大きく">A+</button></div>
   </section>
 
   <footer class="status">
-    <span>RGB/アルファ 8ビット</span>
-    <span class="spacer"></span><span id="zoom">100%</span><span>準備完了</span>
+    <button id="codeShowButton" title="コードスペースを表示" hidden>＋</button><span>RGB/アルファ 8ビット</span>
+    <span class="spacer"></span><span id="zoom">100%</span><span id="statusMessage">準備完了</span>
   </footer>
   <div class="resize dock-handle" id="dockResize"></div>
 </div>
-    <script src="mathematics.js"></script>
-    <script src="geometry.js"></script>
-    <script type="text/javascript" src="wgsl.js"></script>
-    <script type="text/javascript" src="main.js"></script>
-    <script type="text/javascript" src="storage.js"></script>
-    <script type="text/javascript" src="pen.js"></script>
-    <script type="text/javascript" src="file.js"></script>
-        <script type="text/javascript" src="ui.js"></script>
+<div id="sampleMenuOverlay" class="sample-overlay" hidden><div class="sample-dialog"><header>サンプルを選ぶ<button id="sampleMenuClose">×</button></header><div class="sample-columns"><section><h3>ペン</h3><button data-sample-script="normal">🖌 通常</button><button data-sample-script="eraser">🖌 消しゴム</button><button data-sample-script="symmetry">⌨ 左右対称</button></section><section><h3>シェーダー</h3><button data-sample-script="grayscale">ƒx 白黒化</button></section></div></div></div>
+    <script src="./mathematics.js"></script>
+    <script src="./geometry.js"></script>
+    <script type="text/javascript" src="wgsl.js?v=202612310011"></script>
+    <script type="text/javascript" src="pen.js?v=202612310011"></script>
+    <script type="text/javascript" src="main.js?v=202612310011"></script>
+    <script type="text/javascript" src="storage.js?v=202612310011"></script>
+    <script type="text/javascript" src="file.js?v=202612310011"></script>
+        <script type="text/javascript" src="ui.js?v=202612310011"></script>
 </html>

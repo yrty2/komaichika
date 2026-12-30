@@ -18,7 +18,9 @@ function serializeLayers(list){
     });
 }
 let saveTimer=null;
+let saveDisabled=false;
 function save(){
+    if(saveDisabled)return;
     clearTimeout(saveTimer);
     saveTimer=setTimeout(async()=>{
         try{
@@ -47,7 +49,7 @@ async function load(){
             const normalize=list=>list.forEach(l=>{
                 l.texture=undefined;l.backTexture=undefined;
                 if(l.pixels instanceof ArrayBuffer)l.pixels=new Uint16Array(l.pixels);
-                l.const0=l.const0||[0,0];l.const1=l.const1||[0,0];l.const2=l.const2||[0,0];
+                l.const0=l.const0||[0,0];l.const1=l.const1||[0,0];l.const2=l.const2||[0,0];l.color0=l.color0||[0,0,0,1];l.color1=l.color1||[1,1,1,1];l.color2=l.color2||[1,0,0,1];l.float0=l.float0??0;l.float1=l.float1??0;l.float2=l.float2??0;
                 if(l.children)normalize(l.children);
             });
             normalize(layers);
@@ -70,7 +72,7 @@ async function load(){
                 });
                 delete l.map;
             }
-            l.const0=l.const0||[0,0];l.const1=l.const1||[0,0];l.const2=l.const2||[0,0];
+            l.const0=l.const0||[0,0];l.const1=l.const1||[0,0];l.const2=l.const2||[0,0];l.color0=l.color0||[0,0,0,1];l.color1=l.color1||[1,1,1,1];l.color2=l.color2||[1,0,0,1];l.float0=l.float0??0;l.float1=l.float1??0;l.float2=l.float2??0;
             if(l.children)normalize(l.children);
         });
         normalize(layers);
@@ -80,3 +82,16 @@ async function load(){
 addEventListener('beforeunload',e=>{
     save();
 });
+
+// デバッグ用: セーブデータをすべて消して再読み込みする
+async function clearAllSaveData(){
+    saveDisabled=true;
+    clearTimeout(saveTimer);
+    for(const key of Object.keys(localStorage))if(key.startsWith("komaichika"))localStorage.removeItem(key);
+    for(const key of Object.keys(sessionStorage))if(key.startsWith("komaichika"))sessionStorage.removeItem(key);
+    await new Promise(resolve=>{
+        const req=indexedDB.deleteDatabase("komaichika");
+        req.onsuccess=req.onerror=req.onblocked=()=>resolve();
+    });
+    location.reload();
+}
